@@ -7,9 +7,8 @@ import Signup from "./pages/Signin";
 import Login from "./pages/Login";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
-// import Analyzer from "./pages/Analyzer";
-import AnalysisPage from "./pages/AnalysisPage";
-import AtsScoreCalculator from "./Components/AtsScoreCalculator";
+import AtsFriendlyResume from "./pages/AtsFriendlyResume";
+
 
 
 
@@ -28,10 +27,9 @@ function AppContent() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
-        {/* <Route path="/analyzer" element={<Analyzer />} /> */}
-        <Route path="/analysis" element={<AnalysisPage />} />
-        <Route path="/ats-score-calculator" element={<AtsScoreCalculator />} />
-       
+        <Route path="/ats-friendly-resume" element={<AtsFriendlyResume />} />"
+
+
       </Routes>
     
       {!hideHeaderFooter && <Footer />}

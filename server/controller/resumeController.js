@@ -9,68 +9,97 @@ import { convertMarkdownToDocx } from "../utils/docGenerator.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-export const analyzeResume = async (req, res) => {
-  try {
-    // Initialize Groq client inside function
-    if (!process.env.GROQ_API_KEY) {
-      return res.status(500).json({ error: "GROQ_API_KEY is missing in .env" });
-    }
-    const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
+export const createAtsFriendlyResume = async (req, res) => {
+ try {
+ // Initialize Groq client inside function
+ if (!process.env.GROQ_API_KEY) {
+ return res.status(500).json({ error: "GROQ_API_KEY is missing in .env" });
+ }
+ const client = new Groq({ apiKey: process.env.GROQ_API_KEY });
 
-    const filePath = req.file.path;
-    const dataBuffer = fs.readFileSync(filePath);
-    const pdfData = await pdfParse(dataBuffer);
-    const resumeText = pdfData.text;
+ const { jobDescription } = req.body;
+ const filePath = req.file.path;
+ const dataBuffer = fs.readFileSync(filePath);
+ const pdfData = await pdfParse(dataBuffer);
+ const resumeText = pdfData.text;
 
-    // ===== Call Groq API =====
-    const suggestionsResponse = await client.chat.completions.create({
-      model: "llama3-70b-8192",
-      messages: [
-        {
-          role: "system",
-          content:
-            "You are a resume analyzer. Provide suggestions to improve resumes and create an improved version of it. Return response in two parts: **Suggestions:** and **Improved Version:**",
-        },
-        { role: "user", content: `Analyze this resume:\n${resumeText}` },
-      ],
-    });
+ // Analyze job description and resume together
+ const analysisResponse = await client.chat.completions.create({
+ model: "llama3-70b-8192",
+ messages: [
+ {
+ role: "system",
+								 content:
+	`You are an ATS-Friendly Resume Builder.
 
-    const resultText =
-      suggestionsResponse.choices[0]?.message?.content || "No response from AI.";
-    const [suggestions, improvedVersion] = resultText.split("**Improved Version:**");
+	You will receive:
+	1. A resume text
+	2. A job description
 
-    // ===== Generate Word document =====
-    const doc = new Document({
-      sections: [
-        {
-          children: [
-            new Paragraph({ text: "Improved Resume", heading: "Heading1" }),
-            ...convertMarkdownToDocx(improvedVersion?.trim() || "No improved version."),
-          ],
-        },
-      ],
-    });
+	Your job is to:
+	- Analyze how well the resume matches the job description.
+	- Calculate an ATS match score (0–100%).
+	- Identify matched and missing keywords.
+	- Provide a short ATS analysis summary.
+	- Rewrite the resume into a clean, ATS-friendly format that aligns with the job description.
 
-    const buffer = await Packer.toBuffer(doc);
+	⚠️ Output Format (must follow exactly):
 
-    // ===== Ensure downloads directory =====
-    const downloadsPath = path.resolve(__dirname, "../downloads");
-    if (!fs.existsSync(downloadsPath)) fs.mkdirSync(downloadsPath);
+	\`\`\`json
+	{
+		"score": "XX%",
+		"matched_keywords": ["keyword1", "keyword2"],
+		"missing_keywords": ["keyword3", "keyword4"],
+		"summary": "Short one-paragraph analysis of strengths and weaknesses."
+	}
+	\`\`\`
 
-    // ===== Save file =====
-    const fileName = `improved_resume_${Date.now()}.docx`;
-    const outputPath = path.join(downloadsPath, fileName);
-    fs.writeFileSync(outputPath, buffer);
+	Then, after the JSON, output:
+	**ATS-Friendly Resume:**
 
-    // ===== Send JSON (Frontend will download using /download/:filename) =====
-    res.json({
-  success: true,
-  feedback: suggestions?.trim() || "No suggestions available.",
-  fileName: fileName
-});
+	{The improved, clean, ATS-friendly resume text.}
+	`
+ },
+ { role: "user", content: `Job Description: ${jobDescription}\nResume:\n${resumeText}` },
+ ],
+ });
 
-  } catch (error) {
-    console.error("Error analyzing resume:", error);
-    res.status(500).json({ error: "Error analyzing resume." });
-  }
+ const resultText =
+ analysisResponse.choices[0]?.message?.content || "No response from AI.";
+ const [suggestions, atsFriendlyResume] = resultText.split("**ATS-Friendly Resume:**");
+
+ // Generate Word document
+ const doc = new Document({
+ sections: [
+ {
+ children: [
+ new Paragraph({ text: "ATS-Friendly Resume", heading: "Heading1" }),
+ ...convertMarkdownToDocx(atsFriendlyResume?.trim() || "No ATS-friendly resume."),
+ ],
+ },
+ ],
+ });
+
+ const buffer = await Packer.toBuffer(doc);
+
+ // Ensure downloads directory
+ const downloadsPath = path.resolve(__dirname, "../downloads");
+ if (!fs.existsSync(downloadsPath)) fs.mkdirSync(downloadsPath);
+
+ // Save file
+ const fileName = `ats_friendly_resume_${Date.now()}.docx`;
+ const outputPath = path.join(downloadsPath, fileName);
+ fs.writeFileSync(outputPath, buffer);
+
+ // Send JSON (Frontend will download using /download/:filename)
+ res.json({
+ success: true,
+ feedback: suggestions?.trim() || "No suggestions available.",
+ fileName: fileName
+ });
+
+ } catch (error) {
+ console.error("Error creating ATS-friendly resume:", error);
+ res.status(500).json({ error: "Error creating ATS-friendly resume." });
+ }
 };

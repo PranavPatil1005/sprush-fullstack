@@ -2,7 +2,7 @@ import express from "express";
 import multer from "multer";
 import path from "path";
 import { fileURLToPath } from "url";
-import { analyzeResume } from "../controller/resumeController.js";
+import { createAtsFriendlyResume } from "../controller/resumeController.js";
 
 const router = express.Router();
 const upload = multer({ dest: "uploads/" });
@@ -10,7 +10,7 @@ const upload = multer({ dest: "uploads/" });
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-router.post("/analyze", upload.single("resume"), analyzeResume);
+router.post("/api/calculate-ats-score", upload.single("resume"), createAtsFriendlyResume);
 
 // Separate download route
 router.get("/download/:filename", (req, res) => {
